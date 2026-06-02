@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>邮箱验证码收取</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d26;
+      --surface-alt: #21242f;
+      --border: #2a2d3a;
+      --text: #e4e6ed;
+      --text-dim: #8b8fa3;
+      --accent: #6c5ce7;
+      --accent-hover: #7c6ff7;
+      --success: #00b894;
+      --warning: #fdcb6e;
+      --error: #e17055;
+      --info: #74b9ff;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+    }
+    .app { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    header {
+      height: 64px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    h1 {
+      font-size: 19px;
+      background: linear-gradient(135deg, var(--accent), var(--info));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .sub { color: var(--text-dim); font-size: 12px; margin-top: 2px; }
+    .header-actions { display: flex; gap: 10px; align-items: center; }
+    .main {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(720px, 1fr) 420px;
+      overflow: hidden;
+    }
+    .panel { min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .account-panel { border-right: 1px solid var(--border); }
+    .panel-header {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .count {
+      background: var(--accent);
+      color: #fff;
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .account-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 16px 18px;
+    }
+    .account-item {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto auto;
+      gap: 12px;
+      align-items: center;
+      padding: 16px;
+      margin-bottom: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: border-color .15s, transform .15s, background .15s;
+    }
+    .account-item:hover { border-color: var(--accent); background: #252938; transform: translateY(-1px); }
+    .email { min-width: 0; font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .meta { margin-top: 4px; color: var(--text-dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .status {
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .status-ok { background: rgba(0,184,148,.15); color: var(--success); }
+    .status-err { background: rgba(225,112,85,.15); color: var(--error); }
+    .status-pending { background: rgba(116,185,255,.15); color: var(--info); }
+    .empty-state {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 12px;
+      color: var(--text-dim);
+      text-align: center;
+    }
+    .empty-state strong { color: var(--text); font-size: 16px; }
+    .log-box {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 14px 16px;
+      background: var(--bg);
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      line-height: 1.8;
+    }
+    .log-item { display: flex; gap: 8px; border-bottom: 1px solid #191c25; padding: 3px 0; }
+    .log-time { flex-shrink: 0; color: var(--text-dim); opacity: .75; }
+    .log-info { color: var(--info); }
+    .log-ok { color: var(--success); }
+    .log-warn { color: var(--warning); }
+    .log-err { color: var(--error); font-weight: 700; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background .15s, color .15s, border-color .15s;
+    }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-outline { background: transparent; color: var(--text-dim); border: 1px solid var(--border); }
+    .btn-outline:hover:not(:disabled) { color: var(--text); background: var(--border); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 22px;
+      background: rgba(0,0,0,.68);
+      backdrop-filter: blur(5px);
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      width: min(920px, 96vw);
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 22px 70px rgba(0,0,0,.55);
+    }
+    .modal-lg { width: min(1100px, 96vw); }
+    .modal-head {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-title { font-size: 16px; font-weight: 800; }
+    .modal-body { overflow-y: auto; padding: 18px; }
+    .modal-actions {
+      flex-shrink: 0;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 14px 18px;
+      border-top: 1px solid var(--border);
+    }
+    textarea {
+      width: 100%;
+      min-height: 340px;
+      resize: vertical;
+      padding: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    textarea:focus { outline: none; border-color: var(--accent); }
+    .hint { margin-bottom: 10px; color: var(--text-dim); font-size: 12px; }
+    .mail-meta {
+      display: grid;
+      gap: 8px;
+      padding: 14px;
+      margin-bottom: 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 13px;
+    }
+    .mail-meta div { min-width: 0; overflow-wrap: anywhere; }
+    .mail-label { color: var(--text-dim); margin-right: 8px; }
+    .mail-body {
+      padding: 16px;
+      min-height: 320px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 13px;
+      line-height: 1.75;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .code-summary {
+      display: grid;
+      gap: 8px;
+      padding: 16px;
+      margin-bottom: 14px;
+      background: linear-gradient(135deg, rgba(108,92,231,.2), rgba(116,185,255,.12));
+      border: 1px solid rgba(108,92,231,.45);
+      border-radius: var(--radius);
+    }
+    .code-value { font-size: 30px; font-weight: 900; letter-spacing: 4px; color: var(--warning); }
+    .mail-list { display: grid; gap: 12px; }
+    .mail-card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .mail-card-head { display: grid; gap: 8px; padding: 14px; }
+    .mail-card-title { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+    .code-pill { flex-shrink: 0; border-radius: 999px; padding: 5px 10px; font-weight: 800; font-size: 12px; background: rgba(253,203,110,.14); color: var(--warning); }
+    .code-empty { background: rgba(139,143,163,.14); color: var(--text-dim); }
+    details.mail-raw { border-top: 1px solid var(--border); }
+    details.mail-raw summary { cursor: pointer; padding: 10px 14px; color: var(--info); font-size: 12px; }
+    .mail-raw-body { border: 0; border-radius: 0; min-height: 180px; }
+    .loading { color: var(--info); }
+    .error-box { color: var(--error); background: rgba(225,112,85,.1); border: 1px solid rgba(225,112,85,.35); padding: 12px; border-radius: var(--radius); }
+    @media (max-width: 1120px) {
+      .main { grid-template-columns: 1fr; }
+      .right-panel { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+          <h1>邮箱验证码收取</h1>
+          <div class="sub">导入四段账号数据，点击接收验证码返回最近 10 条邮件和识别结果</div>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-outline" onclick="clearAccounts()">清空账号</button>
+        <button class="btn btn-outline" id="btnBatchCheck" onclick="checkAllAccounts()">批量检查可用性</button>
+        <button class="btn btn-primary" onclick="openAccountModal()">输入账号数据</button>
+      </div>
+    </header>
+
+    <main class="main">
+      <section class="panel account-panel">
+        <div class="panel-header">
+          <span>账号列表</span>
+          <span class="count" id="accountCount">0</span>
+        </div>
+        <div class="account-list" id="accountList">
+          <div class="empty-state">
+            <strong>还没有账号</strong>
+            <span>点击右上角“输入账号数据”，粘贴 email----password----clientId----refreshToken</span>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel right-panel">
+        <div class="panel-header">
+          <span>操作日志</span>
+          <button class="btn btn-outline btn-sm" onclick="clearLogs()">清空</button>
+        </div>
+        <div class="log-box" id="logBox">
+          <div class="log-item"><span class="log-time">--:--:--</span><span class="log-info">等待操作...</span></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="accountModal" onclick="backdropClose(event, 'accountModal')">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title" id="accountModalTitle">输入邮箱账号数据</div>
+          <div class="sub">每行一个：email----password----clientId----refreshToken</div>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('accountModal')">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="hint">粘贴后点击“解析并保存账号”。账号会保存到当前浏览器 localStorage，清空账号后删除。</div>
+        <textarea id="accountInput" placeholder="alice@example.com----password----clientId----refreshToken"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" onclick="document.getElementById('accountInput').value = ''">清空输入</button>
+        <button class="btn btn-primary" id="btnParse" onclick="parseAccounts()">解析并保存账号</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="mailModal" onclick="backdropClose(event, 'mailModal')">
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="mailModalTitle">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title" id="mailModalTitle">最近 10 条验证码邮件</div>
+          <div class="sub" id="mailModalSub">点击接收验证码后读取最近 10 条 Outlook 邮件</div>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('mailModal')">关闭</button>
+      </div>
+      <div class="modal-body" id="mailModalBody">
+        <div class="loading">等待读取...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = '';
+    const STORAGE_KEY = 'email-code-replica.accounts.v1';
+    let parsedAccounts = [];
+
+    function api(path, body) {
+      return fetch(`${API_BASE}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }).then((r) => r.json());
+    }
+
+    function openAccountModal() { openModal('accountModal'); }
+    function openModal(id) { document.getElementById(id).classList.add('show'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+    function backdropClose(event, id) { if (event.target.id === id) closeModal(id); }
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        closeModal('accountModal');
+        closeModal('mailModal');
+      }
+    });
+
+    async function parseAccounts() {
+      const text = document.getElementById('accountInput').value;
+      if (!text.trim()) { log('请先输入账号数据', 'warn'); return; }
+
+      const btn = document.getElementById('btnParse');
+      btn.disabled = true;
+      btn.textContent = '解析中...';
+      try {
+        const res = await api('/api/parse-accounts', { text });
+        if (!res.ok) throw new Error(res.error);
+        parsedAccounts = res.accounts || [];
+        saveAccounts();
+        renderAccounts();
+        closeModal('accountModal');
+        log(`解析成功，共 ${parsedAccounts.length} 个账号`, 'ok');
+      } catch (error) {
+        log(`解析失败: ${error.message}`, 'err');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '解析并保存账号';
+      }
+    }
+
+    function renderAccounts() {
+      document.getElementById('accountCount').textContent = parsedAccounts.length;
+      const list = document.getElementById('accountList');
+      if (!parsedAccounts.length) {
+        list.innerHTML = '<div class="empty-state"><strong>还没有账号</strong><span>点击右上角“输入账号数据”导入账号</span></div>';
+        return;
+      }
+
+      list.innerHTML = parsedAccounts.map((account, index) => `
+        <div class="account-item" onclick="getLatestAccountMail(${index})">
+          <div class="email" title="${escAttr(account.email)}">
+            ${escHtml(account.email)}
+            <div class="meta">clientId: ${escHtml(account.clientIdMasked || maskText(account.clientId, 6, 4))}</div>
+          </div>
+          <div class="status status-pending" id="status-${index}" style="display:none"></div>
+          <button class="btn btn-outline btn-sm" onclick="event.stopPropagation(); checkOneAccount(${index})">检查</button>
+          <button class="btn btn-primary btn-sm" onclick="event.stopPropagation(); getLatestAccountMail(${index})">接收验证码</button>
+        </div>
+      `).join('');
+    }
+
+    function clearAccounts() {
+      parsedAccounts = [];
+      document.getElementById('accountInput').value = '';
+      localStorage.removeItem(STORAGE_KEY);
+      renderAccounts();
+      log('账号列表已清空', 'info');
+    }
+
+    async function checkOneAccount(index) {
+      const account = parsedAccounts[index];
+      if (!account) { log('账号不存在，请重新解析', 'warn'); return; }
+
+      setStatus(index, '检查中...', 'pending');
+      log(`正在检查 ${account.email} 可用性...`, 'info');
+      try {
+        const res = await api('/api/check-account', { account, useRealMail: true });
+        if (!res.ok) throw new Error(res.error);
+        const result = res.result || {};
+        setStatus(index, result.ok ? '可用' : '不可用', result.ok ? 'ok' : 'err');
+        log(`${account.email} ${result.ok ? '可用' : '不可用'}: ${result.reason || result.status || ''}`, result.ok ? 'ok' : 'warn');
+      } catch (error) {
+        setStatus(index, '检查失败', 'err');
+        log(`${account.email} 检查失败: ${error.message}`, 'err');
+      }
+    }
+
+    async function checkAllAccounts() {
+      if (!parsedAccounts.length) { log('请先导入账号', 'warn'); return; }
+      const btn = document.getElementById('btnBatchCheck');
+      btn.disabled = true;
+      btn.textContent = '检查中...';
+      parsedAccounts.forEach((_, index) => setStatus(index, '排队检查...', 'pending'));
+      log(`开始批量检查 ${parsedAccounts.length} 个账号`, 'info');
+
+      try {
+        const res = await api('/api/check-accounts', { accounts: parsedAccounts, useRealMail: true });
+        if (!res.ok) throw new Error(res.error);
+        (res.results || []).forEach((item, index) => {
+          if (item.ok && item.result?.ok) {
+            setStatus(index, '可用', 'ok');
+            log(`${item.email} 可用`, 'ok');
+          } else {
+            setStatus(index, '不可用', 'err');
+            log(`${item.email || parsedAccounts[index]?.email || ''} 不可用: ${item.error || item.result?.reason || ''}`, 'err');
+          }
+        });
+        log('批量检查完成', 'ok');
+      } catch (error) {
+        log(`批量检查失败: ${error.message}`, 'err');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '批量检查可用性';
+      }
+    }
+
+    async function getLatestAccountMail(index) {
+      const account = parsedAccounts[index];
+      if (!account) { log('账号不存在，请重新解析', 'warn'); return; }
+
+      openModal('mailModal');
+      setStatus(index, '读取中...', 'pending');
+      document.getElementById('mailModalTitle').textContent = '最近 10 条验证码邮件';
+      document.getElementById('mailModalSub').textContent = account.email;
+      document.getElementById('mailModalBody').innerHTML = '<div class="loading">正在等待验证码邮件，最多轮询约 12 秒...</div>';
+      log(`正在轮询 ${account.email} 最近 10 条邮件...`, 'info');
+
+      try {
+        const res = await api('/api/get-latest-account-mail', { account, top: 10, maxAttempts: 6, intervalMs: 2000 });
+        if (!res.ok) throw new Error(res.error);
+        const mails = res.mails || [];
+        if (!mails.length) {
+          setStatus(index, '没有邮件', 'err');
+          document.getElementById('mailModalBody').innerHTML = '<div class="error-box">该邮箱没有读取到邮件。</div>';
+          log(`${account.email} 没有邮件`, 'warn');
+          return;
+        }
+        setStatus(index, res.latestCode ? `验证码 ${res.latestCode}` : '未识别验证码', res.latestCode ? 'ok' : 'pending');
+        renderMails(mails, res.latestCode, res.latestCodeMail);
+        log(`${account.email} 读取成功，尝试 ${res.attempts || 1} 次，${res.latestCode ? `验证码: ${res.latestCode}` : '未识别到验证码'}`, res.latestCode ? 'ok' : 'warn');
+      } catch (error) {
+        setStatus(index, '读取失败', 'err');
+        document.getElementById('mailModalBody').innerHTML = `<div class="error-box">${escHtml(error.message)}</div>`;
+        log(`${account.email} 读取失败: ${error.message}`, 'err');
+      }
+    }
+
+    function renderMails(mails, latestCode, latestCodeMail) {
+      const summary = latestCode
+        ? `<div class="code-summary"><div class="mail-label">最近识别到验证码</div><div class="code-value">${escHtml(latestCode)}</div><div class="sub">时间：${escHtml(formatTime(latestCodeMail?.receivedDateTime))}；主题：${escHtml(latestCodeMail?.subject || '')}</div></div>`
+        : '<div class="code-summary"><div class="mail-label">验证码识别结果</div><div class="code-value">未识别</div><div class="sub">已返回最近 10 条原文，请展开邮件人工查看。</div></div>';
+
+      document.getElementById('mailModalBody').innerHTML = `
+        ${summary}
+        <div class="mail-list">
+          ${mails.map((mail, index) => renderMailCard(mail, index)).join('')}
+        </div>
+      `;
+    }
+
+    function renderMailCard(mail, index) {
+      const body = mail.body || mail.bodyPreview || '无正文';
+      const code = mail.code || '';
+      return `
+        <article class="mail-card">
+          <div class="mail-card-head">
+            <div class="mail-card-title">
+              <strong>${index + 1}. ${escHtml(mail.subject || '无主题')}</strong>
+              <span class="code-pill ${code ? '' : 'code-empty'}">${code ? `验证码 ${escHtml(code)}` : '未识别'}</span>
+            </div>
+            <div class="sub">发件人：${escHtml(mail.from || '')}</div>
+            <div class="sub">时间：${escHtml(formatTime(mail.receivedDateTime))}</div>
+            <div class="sub">邮件ID：${escHtml(mail.id || '')}</div>
+          </div>
+          <details class="mail-raw" ${index === 0 ? 'open' : ''}>
+            <summary>查看原文 HTML / 正文</summary>
+            <div class="mail-body mail-raw-body">${escHtml(body)}</div>
+          </details>
+        </article>
+      `;
+    }
+
+    function setStatus(index, text, type) {
+      const el = document.getElementById(`status-${index}`);
+      if (!el) return;
+      el.style.display = 'block';
+      el.className = `status status-${type}`;
+      el.textContent = text;
+      el.title = text;
+    }
+
+    function log(message, type = 'info') {
+      const box = document.getElementById('logBox');
+      if (box.textContent.includes('等待操作')) box.innerHTML = '';
+      const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      box.innerHTML += `<div class="log-item"><span class="log-time">${time}</span><span class="log-${type}">${escHtml(message)}</span></div>`;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function clearLogs() {
+      document.getElementById('logBox').innerHTML = '<div class="log-item"><span class="log-time">--:--:--</span><span class="log-info">等待操作...</span></div>';
+    }
+
+    function saveAccounts() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsedAccounts));
+    }
+
+    function loadAccounts() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        parsedAccounts = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(parsedAccounts)) parsedAccounts = [];
+      } catch {
+        parsedAccounts = [];
+      }
+    }
+
+    function formatTime(value) {
+      if (!value) return '';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value);
+      return date.toLocaleString('zh-CN', { hour12: false });
+    }
+
+    function escHtml(value) {
+      const div = document.createElement('div');
+      div.textContent = String(value || '');
+      return div.innerHTML;
+    }
+
+    function escAttr(value) {
+      return escHtml(value).replace(/"/g, '&quot;');
+    }
+
+    function maskText(value, keepStart = 4, keepEnd = 4) {
+      const text = String(value || '');
+      if (!text) return '';
+      if (text.length <= keepStart + keepEnd + 3) return `${text.slice(0, 1)}***`;
+      return `${text.slice(0, keepStart)}...${text.slice(-keepEnd)}`;
+    }
+
+    (async function boot() {
+      loadAccounts();
+      renderAccounts();
+      try {
+        await api('/api/parse-accounts', { text: '' });
+        log(`服务已连接，已加载 ${parsedAccounts.length} 个本地保存账号`, 'ok');
+      } catch {
+        log('服务未连接，请运行 npm run web', 'err');
+      }
+    })();
+  </script>
+</body>
+</html>

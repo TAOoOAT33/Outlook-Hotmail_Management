@@ -1,0 +1,13 @@
+{
+  "name": "email-code-replica-lab",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Authorized local lab replica of email verification-code polling flow.",
+  "type": "module",
+  "scripts": {
+    "check": "node src/cli.js check",
+    "poll": "node src/cli.js poll",
+    "register": "node src/cli.js register-batch",
+    "web": "node src/web-server.js"
+  }
+}
